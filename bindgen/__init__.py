@@ -430,6 +430,7 @@ def collect_collections(
                 )
 
                 if collection_pat in met.return_type:
+                    logzero.logger.info(f"{met.return_type}")
                     collections_tmp |= set(
                         (
                             CollectionTypedef.make(
@@ -594,8 +595,8 @@ def transform_modules(
 
     cls_dict = {c.name: m.name for m in modules for c in m.classes}
     enum_dict = {e.name: m.name for m in modules for e in m.enums}
-    # Update dependencies based on superclasses and default argument types
 
+    # Update dependencies based on superclasses and default argument types
     for m in modules:
         m.dependencies.update(
             [
@@ -618,6 +619,18 @@ def transform_modules(
                 m.dependencies.add(cls_dict[t])
             # elif t in enum_dict and enum_dict[t] != m.name:
             #    m.dependencies.add(enum_dict[t])
+
+    # Move inner classes to parents if needed
+    for m in modules:
+        new_classes = []
+
+        for c in m.classes:
+            if parent:=classinfo_dict.get(c.parent):
+                parent.classes.append(c)
+            else:
+                new_classes.append(c)
+
+        m.classes = new_classes
 
     # add missing typename keywords
     logzero.logger.info("Adding missing typename keywords")
