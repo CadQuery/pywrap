@@ -186,4 +186,166 @@
     };
 {%- endmacro -%}
 
+{%- macro register_enums(el, parent) -%}
+    {% for enum in el.enums %}
+    {% if enum.anonymous %}
+        {% for val in enum.values %}
+        {{parent}}.attr("{{ val | replace("None", "None_")}}") = py::cast(int({{ enum.name+"::" if enum.name}}{{ val }}));
+        {% endfor %}
+    {% else %}
+        py::enum_<{{enum.name}}>({{parent}}, "{{ enum.name.split('::')[-1] + '_e' }}", R"#({{enum.comment}})#")
+        {% for val in enum.values %}
+            .value("{{val | replace("None", "None_")}}", {{enum.name}}::{{val}}){{ ";" if loop.last }}
+        {% endfor %}
+    {% endif %}
+    {% endfor %}
+{%- endmacro -%}
+
+{%- macro preregister_class(el, parent, module, classinfo_dict) -%}
+    [](py::object parent){
+    py::object klass = py::class_<{{el.name}} {{pointer(el)}} {% if el.abstract %},Py_{{el.name}}{% endif %} {{super(el,classinfo_dict,module.typedef_dict)}}>(
+      parent,
+      "{{cls_name(el)}}",R"#({{el.comment}})#"
+    );
+    {{ register_enums(el, "klass")}}
+    {% for sub in el.classes %}{% if not sub.abstract %}
+    {{ preregister_class(sub, "klass", module, classinfo_dict)}}
+    {% endif %}{% endfor %}
+    }({{parent}});
+{%- endmacro -%}
+
+{%- macro register_class(c, parent, module, classinfo_dict) -%}
+    // Class {{c.name}} from {{ module.class_dict[c.name] }}
+    [](py::object parent){
+    py::object klass = parent.attr("{{cls_name(c)}}");
+
+    {% if not c.constructors_unfiltered and not c.nonpublic_constructors and not c.abstract %}
+    // default constructor
+    register_default_constructor<{{c.name}} {{pointer(c)}}>(parent,"{{cls_name(c)}}");
+    {% endif %}
+
+    static_cast<py::class_<{{c.name}} {{pointer(c)}} {% if c.abstract %},Py_{{c.name}}{% endif %} {{super(c,classinfo_dict,module.typedef_dict)}}>>(klass)
+    // constructors
+    {% for i,con in enumerate(c.constructors) %}
+    {% set con_excludes = module_settings['Classes'].get(c.name,{}).get('exclude_constructors',[]) %}
+    {% if (not con.pointer_by_ref) and
+          (not i in con_excludes) and
+          (not contains_string(con.full_name, con_excludes)) and
+          not con.deleted %}
+        .def(py::init< {{ argtypes(con) }} >() {{argnames(con)}} )
+    {% endif %}
+    {% endfor %}
+    // custom constructors
+    {% for con in module_settings['Classes'].get(c.name,{}).get('additional_constructors',[]) %}
+        .def(py::init( {{con.body}} ))
+    {% endfor %}
+    // methods
+    {% for m in c.methods %}
+    {% if not m.pointer_by_ref %}
+        .def("{{m.name}}",
+             {{ method_pointer(c,m) }},
+             R"#({{m.comment}})#" {{argnames(m)}}
+          )
+    {% endif %}
+    {% endfor %}
+    // methods using call by reference i.s.o. return
+    {% for m in c.methods_byref %}
+    {% if not m.pointer_by_ref %}
+        .def("{{m.name}}",
+             []( {{c.name}} &self {{ "," if argtypes_names_not_byref(m)|length}} {{argtypes_names_not_byref(m)}} ){
+                 {{init_outputs_byref(m) | indent(16) }}
+                 self.{{m.name}}({{argnames_wo_type(m)}});
+                 return std::make_tuple({{argnames_byref_with_smart_ptr(m)}}); },
+             R"#({{m.comment}})#" {{argnames_not_byref(m)}}
+          )
+    {% endif %}
+    {% endfor %}
+    // static methods
+    {% for m in c.static_methods %}
+    {% if not m.pointer_by_ref %}
+        .def_static("{{m.name}}_s",
+                    {{ static_method_pointer(c,m) }},
+                    R"#({{m.comment}})#" {{argnames(m)}}
+          )
+    {% endif %}
+    {% endfor %}
+    // static methods using call by reference i.s.o. return
+    {% for m in c.static_methods_byref %}
+    {% if not m.pointer_by_ref %}
+        .def_static("{{m.name}}_s",
+            []({{argtypes_names_not_byref(m)}} ){
+                {{init_outputs_byref(m) | indent(16) }}
+                {{c.name}}::{{m.name}}({{argnames_wo_type(m)}});
+                {{handle_results_ptr_byref(m) | indent(16) }}
+                {% if args_byref(m) %}return std::make_tuple({{argnames_byref(m)}});{% endif %} },
+            R"#({{m.comment}})#" {{argnames_not_byref(m)}}
+          )
+    {% endif %}
+    {% endfor %}
+    // operators
+    {% for op in c.operators %}
+    {% if op.name in operator_dict %}
+    {% for py_op in operator_dict[op.name][str(len(op.args)+1)] %}
+        .def("{{py_op}}",
+             {{ method_pointer(c,op) }},
+             py::is_operator(),
+             R"#({{op.comment}})#" {{argnames(op)}}
+          )
+    {% endfor %}
+    {% endif %}
+    {% endfor %}
+    // additional methods and static methods
+    {% if c.name in module_settings['Classes'] %}
+    {% for name,m in module_settings['Classes'][c.name]['additional_methods'].items() %}
+        .def("{{ name}}",
+             {{ m['body']}},
+             R"#({{ m['help'] }})#"
+             {% for arg in m['arguments'] %}, py::arg("{{ arg }}"){% endfor %}{% if m['return_policy'] %}, {{ m['return_policy'] }} {% endif %}
+          )
+    {% endfor %}
+    {% for name,m in module_settings['Classes'][c.name]['additional_static_methods'].items() %}
+        .def_static("{{ name}}",
+                    {{ m['body']}},
+                    R"#({{ m['help'] }})#"
+                    {% for arg in m['arguments'] %}, py::arg("{{ arg }}"){% endfor %}{% if m['return_policy'] %}, {{ m['return_policy'] }} {% endif %}
+          )
+    {% endfor %}
+    {% endif %}
+    // properties
+    {% for f in c.fields if not f.array and (f.simple_type in all_classes or f.type in all_collections or f.type in all_enums or f.type in all_typedefs or f.type in settings['byref_types']) %}
+    {% if f.const %}
+        .def_readonly("{{f.name}}", &{{c.name}}::{{f.name}})
+    {% else %}
+        .def_readwrite("{{f.name}}", &{{c.name}}::{{f.name}})
+    {% endif %}
+    {% endfor %}
+    // methods returning by ref wrapped as properties
+    {% for m in c.methods_return_byref %}
+    {% if m.return_type.replace('&','').strip() in settings['byref_types'] %}
+       .def_property("{{m.name}}",
+                     []({{c.name}}& self){return self.{{m.name}}();} {% if not  m.return_type.startswith('const') %},
+                     []({{c.name}}& self, {{m.return_type.replace('&','')}} val){self.{{m.name}}() = val;}, {% endif %}
+                     R"#({{m.comment}})#"
+         )
+    {% else %}
+       .def("{{m.name}}",
+             {{ method_pointer(c,m) }},
+             R"#({{m.comment}})#"
+             {{argnames(m)}}
+             {% if (not is_byref_smart_ptr(m.return_type) and not m.return_type.strip().startswith('const'))
+                   or "TColgp_" in m.return_type or "TColStd_" in m.return_type %}
+             , py::return_value_policy::reference_internal
+             {% endif %}
+         )
+    {% endif %}
+    {%- endfor -%}
+    ;
+
+    // inner classes
+    {% for inner in c.classes %}{% if not inner.abstract %}
+    {{ register_class(inner, "klass", module, classinfo_dict) }}
+    {% endif %}{% endfor %}
+    }({{parent}});
+{%- endmacro -%}
+
 {# end of macros macros -#}
