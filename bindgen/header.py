@@ -357,7 +357,10 @@ def get_public_enums(cls):
 def get_nested_classes(cls):
     """Nested classes of a given class"""
 
-    yield from get_x_multi(cls, (CursorKind.CLASS_DECL, CursorKind.STRUCT_DECL))
+    yield from (
+        el for el in get_xx_multi(cls, (CursorKind.CLASS_DECL, CursorKind.STRUCT_DECL), AccessSpecifier.PUBLIC)
+        if not el.is_anonymous()
+    )
 
 
 def get_nested_typedefs(cls: Cursor):
