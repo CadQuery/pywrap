@@ -208,7 +208,7 @@ def _exclude_methods(classes, exclusions):
 
 def _mymatch(pat: str, name: str) -> bool:
     """
-    Regex helper to prevent too eager exlusion.
+    Regex helper to prevent too eager exclusion.
     """
 
     if pat.endswith("*"):
@@ -236,6 +236,13 @@ def transform_module(m, sym, collections, settings, settings_per_module, platfor
         if not any(match(pat, k) for pat in global_excludes)
     }
 
+    # handle global excludes for inner classes
+    for klass in m.classes:
+        klass.classes = [
+            c for c in klass.classes
+            if not any(_mymatch(pat, c.name) for pat in global_excludes)
+        ]
+
     if s:
         # exclude classes
         m.classes = [
@@ -246,6 +253,13 @@ def transform_module(m, sym, collections, settings, settings_per_module, platfor
         m.class_dict = {
             k: v for k, v, in m.class_dict.items() if k not in s["exclude_classes"]
         }
+
+        # exclude inner classes
+        for klass in m.classes:
+            klass.classes = [
+                c for c in klass.classes
+                if not any(_mymatch(pat, c.name) for pat in s["exclude_classes"])
+            ]
 
         # exclude class templates
         m.class_templates = [
