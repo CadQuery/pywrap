@@ -5,7 +5,7 @@
 {%- endmacro -%}
 
 {%- macro cls_name(cls) -%}
-    {%- set name = cls.name if not cls.namespaces else cls.short_name -%}
+    {%- set name = cls.short_name+cls.name.split(cls.short_name, 1)[-1] -%}
     {{ name|replace('<', '_')|replace(' ', '_')|replace('>', '')|replace('None', 'None_') }}
 {%- endmacro -%}
 
@@ -209,19 +209,20 @@
     );
     {{ register_enums(el, "klass")}}
     {% for sub in el.classes %}{% if not sub.abstract %}
-    {{ preregister_class(sub, "klass", module, classinfo_dict)}}
-    {% endif %}{% endfor %}
+    {{ preregister_class(sub, "klass", module, classinfo_dict) | indent(first=True)}}
+    {%- endif %}{% endfor %}
     }({{parent}});
-{%- endmacro -%}
 
-{%- macro register_class(c, parent, module, classinfo_dict) -%}
+{% endmacro -%}
+
+{%- macro register_class(c, parent, module, module_settings, classinfo_dict) -%}
     // Class {{c.name}} from {{ module.class_dict[c.name] }}
     [](py::object parent){
     py::object klass = parent.attr("{{cls_name(c)}}");
 
     {% if not c.constructors_unfiltered and not c.nonpublic_constructors and not c.abstract %}
     // default constructor
-    register_default_constructor<{{c.name}} {{pointer(c)}}>(parent,"{{cls_name(c)}}");
+    register_default_constructor<{{c.name}} {{pointer(c)}}>(klass);
     {% endif %}
 
     static_cast<py::class_<{{c.name}} {{pointer(c)}} {% if c.abstract %},Py_{{c.name}}{% endif %} {{super(c,classinfo_dict,module.typedef_dict)}}>>(klass)
@@ -343,9 +344,11 @@
 
     // inner classes
     {% for inner in c.classes %}{% if not inner.abstract %}
-    {{ register_class(inner, "klass", module, classinfo_dict) }}
+    {{ register_class(inner, "klass", module, module_settings, classinfo_dict) }}
     {% endif %}{% endfor %}
     }({{parent}});
+
+
 {%- endmacro -%}
 
 {# end of macros macros -#}
