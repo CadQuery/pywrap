@@ -1022,7 +1022,7 @@ class ClassInfo(object):
 
         return [f for f in funcs if not any(("&&" in arg for _, arg, _ in f.args))]
 
-    def extend_defintion(self, other):
+    def extend_definition(self, other):
 
         new_comment = ""
         if self.comment:
@@ -1327,7 +1327,7 @@ class HeaderInfo(object):
         for el in get_classes(tr_unit):
             ci = ClassInfo(el)
             if ci.name in self.classes:
-                self.classes[ci.name].extend_defintion(ci)
+                self.classes[ci.name].extend_definition(ci)
             else:
                 self.classes[ci.name] = ci
 
