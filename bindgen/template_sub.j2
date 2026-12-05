@@ -81,7 +81,7 @@ auto {{ns}} = static_cast<py::module>(m.attr("{{ns}}"));
     {% else %}
     {% set mod="m" %}
     {% endif %}
-    {{register_class(c,mod, module, classinfo_dict)}}
+    {{register_class(c,mod, module, module_settings, classinfo_dict)}}
 {% endif %}{% endfor %}
 
 // functions
