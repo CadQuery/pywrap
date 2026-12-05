@@ -217,6 +217,19 @@ def _mymatch(pat: str, name: str) -> bool:
     return pat == name
 
 
+def _exclude_inner_classes(klass: ClassInfo, exc: list[str]):
+    """
+    Helper for recursive nested class filtering.
+    """
+    klass.classes = [
+        c for c in klass.classes
+        if not any(_mymatch(pat, c.name) for pat in exc)
+    ]
+
+    for cl in klass.classes:
+        _exclude_inner_classes(cl, exc)
+
+
 def transform_module(m, sym, collections, settings, settings_per_module, platform=None):
 
     s = settings_per_module.get(m.name, None)
@@ -256,10 +269,7 @@ def transform_module(m, sym, collections, settings, settings_per_module, platfor
 
         # exclude inner classes
         for klass in m.classes:
-            klass.classes = [
-                c for c in klass.classes
-                if not any(_mymatch(pat, c.name) for pat in s["exclude_classes"])
-            ]
+            _exclude_inner_classes(klass, s["exclude_classes"])
 
         # exclude class templates
         m.class_templates = [
