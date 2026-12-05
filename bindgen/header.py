@@ -230,9 +230,12 @@ def get_typedefs(tu: TranslationUnit):
 def get_classes(tu: TranslationUnit):
     """Classes defined locally (i.e. without includes)"""
 
-    return chain(
+    for el in  chain(
         get_symbols(tu, CursorKind.CLASS_DECL), get_symbols(tu, CursorKind.STRUCT_DECL)
-    )
+    ):
+        # ignore template specializations
+        if el.specialized_template is None:
+            yield el
 
 
 def get_class_templates(tu: TranslationUnit):
