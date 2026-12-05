@@ -24,6 +24,7 @@ class ModuleInfo(object):
 
     classes: List[ClassInfo]
     class_dict: Mapping[str, str]
+    classinfo_dict: Mapping[str, ClassInfo]
     class_templates: List[ClassTemplateInfo]
     class_template_dict: Mapping[str, str]
     typedefs: List[TypedefInfo]
@@ -98,6 +99,41 @@ class ModuleInfo(object):
                 header_typedefs[t.type] = t
 
             h.typedefs = list(header_typedefs.values())
+
+        # update inner classes declarations with "free" inner classes definitions
+        all_inner = {}
+
+        def _update_inner(cls):
+
+            for inner in cls.classes:
+                all_inner[inner.name] = inner
+                _update_inner(inner)
+
+        for cls in self.classes:
+            _update_inner(cls)
+
+        # update inner defs and get rid of the "free" ClassInfo objects
+        classes_new = []
+
+        for cls in self.classes:
+            if cls.name in all_inner:
+                all_inner[cls.name].extend_definition(cls)
+            else:
+                classes_new.append(cls)
+
+        self.classes = classes_new
+
+        # collect all ClassInfo objects into a dict
+        self.classinfo_dict = {} 
+        classinfo_dict = self.classinfo_dict
+
+        def _update_classinfo_dict(parent):
+
+            for cls in parent.classes:
+                classinfo_dict[cls.name] = cls
+                _update_classinfo_dict(cls)
+
+        _update_classinfo_dict(self)
 
         # clean up dependencies
         dependencies_clean = set()
