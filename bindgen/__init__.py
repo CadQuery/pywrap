@@ -430,7 +430,7 @@ def collect_collections(
 
     for m in modules:
         # collect templated argument and return types
-        for cls in m.classes:
+        for cls in m.classinfo_dict.values():
             for met in chain(
                 cls.methods,
                 cls.methods_byref,
