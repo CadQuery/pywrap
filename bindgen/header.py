@@ -325,16 +325,16 @@ def get_base_class(c: Cursor):
     if len(rv) == 0:
         return []
     else:
-        return [el.type.spelling for el in rv]
+        return [fully_qualified_type(el) for el in rv]
 
 
 def get_inheritance_relations(tu: TranslationUnit):
     """Inheritance relations pairs"""
 
-    all_classes = get_x(tu.cursor, CursorKind.CLASS_DECL)
+    all_classes = (cur for cur in tu.cursor.walk_preorder() if not cur.location.is_in_system_header  and cur.kind in (CursorKind.CLASS_DECL, CursorKind.STRUCT_DECL))
 
     for c in all_classes:
-        yield c.spelling, get_base_class((c))
+        yield c.type.spelling, get_base_class((c))
 
     all_templates = get_x(tu.cursor, CursorKind.CLASS_TEMPLATE)
 
