@@ -463,6 +463,13 @@ def collect_collections(
                         )
                     )
 
+            # collect from fields
+            for fld in cls.fields:
+                if fld.type.startswith(collection_pat):
+                    existing_typedefs.append(
+                        CollectionTypedef.make(arg_type_expr.parse_string(fld.type)).name()
+                    )
+
         # same for functions
         for fun in m.functions:
             collections_tmp |= set(
