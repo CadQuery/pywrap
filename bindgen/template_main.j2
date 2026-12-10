@@ -53,6 +53,9 @@ register_collections_pre_{{i_coll}}(m_coll);
     m.attr("{{k}}") = py::cast("{{v}}");
 {% endfor %}
 
+// legal notice
+m.attr("__notice__") = py::cast("{{ settings['legal'].format(version=settings['Attributes']['__version__'][:-2]).replace('//','')}}");
+
 // register collection types
 {% for i_coll in range(N_coll_chunks) %}
 register_collections_{{i_coll}}(m_coll);

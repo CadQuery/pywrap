@@ -75,6 +75,7 @@ global_schema = Schema(
         "output_folder": str,
         "pats": [str],
         "modules": [str],
+        Optional("legal", default=[]): str,
         Optional("exclude", default=[]): [str],
         Optional("exceptions", default=[]): [str],
         Optional("additional_files", default=[]): [str],
