@@ -20,5 +20,6 @@ setup(
         "pyparsing",
         "pybind11",
         "schema",
+        "cxxheaderparser",
     ],
 )
