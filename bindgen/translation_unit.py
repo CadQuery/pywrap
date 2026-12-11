@@ -53,8 +53,8 @@ def parse_tu(
     if src[0] == "\ufeff":
         src = src[1:]
 
-    dummy_code = f"{parsing_header}\n{platform_parsing_header}\n{
-            tu_parsing_header}\n{src}"
+    dummy_code = f"{parsing_header}\n{platform_parsing_header}\n{tu_parsing_header}\n{src}"
+
     tr_unit = ix.parse(
         "dummy.cxx",
         args,
