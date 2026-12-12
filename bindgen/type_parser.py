@@ -53,7 +53,7 @@ cpp_expr << cpp_type + Optional(
     Suppress(open_bracket)
     + delimitedList(Group(cpp_expr) + Suppress(Literal("*")[0, 1]), combine=False)
     + Suppress(close_bracket)
-)
+) 
 
 ptr_types = ["handle", "occ::handle"]
 
@@ -99,12 +99,15 @@ class TemplateSpecialization(NamedTuple):
         return cls(" ".join(base), tuple(args))
 
     def name(self):
+        """
+        Generate a legal python name for this specialization.
+        """
 
         # we don't want to have handles in the naming
         if self.template_base.endswith("handle"):
             arg = self.template_args[0]
             if isinstance(arg, str):
-                return arg
+                return arg.replace("::", "_")
             else:
                 return arg.name()
         else:
@@ -174,7 +177,7 @@ class CollectionTypedef(NamedTuple):
 
         for arg in self.template_args:
             if isinstance(arg, str) and not arg in config.IGNORE:
-                arg_names.append(arg)
+                arg_names.append(arg.replace("::", '_'))
             elif not isinstance(arg, str):
                 arg_names.append(arg.name())
 
