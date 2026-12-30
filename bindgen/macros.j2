@@ -313,7 +313,8 @@
     {% endfor %}
     {% endif %}
     // properties
-    {% for f in c.fields if not f.array and (f.simple_type in all_classes or f.type in all_collections or f.type in all_enums or f.type in all_typedefs or f.type in settings['byref_types']) %}
+    {% set local_enums = c.enums | map(attribute='short_name') | list %}
+    {% for f in c.fields if not f.array and (f.simple_type in all_classes or f.type in all_collections or f.type in all_enums or f.type in all_typedefs or f.type in settings['byref_types']) or f.type in local_enums%}
     {% if f.const %}
         .def_readonly("{{f.name}}", &{{c.name}}::{{f.name}})
     {% else %}
